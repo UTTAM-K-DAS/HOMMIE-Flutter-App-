@@ -403,7 +403,7 @@ class _ProviderManagementScreenState extends State<ProviderManagementScreen> {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
-                    value: selectedCategory.isEmpty ? null : selectedCategory,
+                    initialValue: selectedCategory.isEmpty ? null : selectedCategory,
                     decoration: const InputDecoration(
                       labelText: 'Category',
                       border: OutlineInputBorder(),

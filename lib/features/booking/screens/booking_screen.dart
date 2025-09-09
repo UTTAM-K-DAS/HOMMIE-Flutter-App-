@@ -4,6 +4,8 @@ import '../../../providers/user_provider.dart';
 import '../../../models/unified_service_model.dart';
 
 import '../providers/booking_provider.dart';
+import '../../../utils/pricing.dart';
+import '../../../utils/time_validation.dart';
 import '../../../models/provider_model.dart';
 import '../../../services/provider_service.dart';
 
@@ -515,12 +517,46 @@ class _BookingScreenState extends State<BookingScreen> {
         throw Exception('Please select a service provider');
       }
 
+      // Convert 12h to 24h for validation
+      final timeParts = _selectedTime.split(' ');
+      final hourPart = int.parse(timeParts.first.split(':').first);
+      final isPM = timeParts.length > 1 && timeParts[1].toUpperCase() == 'PM';
+      int hour24 = hourPart % 12 + (isPM ? 12 : 0);
       final dateTime = DateTime(
         _selectedDate.year,
         _selectedDate.month,
         _selectedDate.day,
-        int.parse(_selectedTime.split(':')[0]),
-        0, // minutes
+        hour24,
+        0,
+      );
+
+      final validation = validateBookingDateTime(
+        selectedDate: dateTime,
+        selectedTimeHHmm: '${hour24.toString().padLeft(2, '0')}:00',
+        openHour: 7,
+        closeHour: 21,
+      );
+      if (!validation.isValid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(validation.message ?? 'Invalid time selection')),
+        );
+        return;
+      }
+
+      // Compute total using centralized pricing
+      final double baseAmount = (_selectedProvider?.price ??
+              (widget.service.packages.isNotEmpty
+                  ? widget.service.packages.first.price
+                  : 0))
+          .toDouble();
+      final pricing = calculatePricing(
+        PricingInput(
+          baseAmount: baseAmount,
+          extraCharges: const <double>[],
+          repeatType: null,
+          serviceFee: 20.0,
+          taxPercent: 0.0,
+        ),
       );
 
       final bookingId = await context.read<BookingProvider>().createBooking(
@@ -528,11 +564,7 @@ class _BookingScreenState extends State<BookingScreen> {
         serviceId: widget.service.id,
         service: widget.service,
         dateTime: dateTime,
-        totalAmount: (_selectedProvider!.price ??
-                (widget.service.packages.isNotEmpty
-                    ? widget.service.packages.first.price
-                    : 0))
-            .toDouble(),
+        totalAmount: pricing.total,
         notes: _notesController.text,
         extras: {
           'providerId': _selectedProvider!.id,

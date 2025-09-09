@@ -1,13 +1,12 @@
 buildscript {
-    ext.kotlin_version = '1.7.10'
+    // Use a stable Kotlin version compatible with Android Gradle Plugin
+    ext.kotlin_version = '1.9.10'
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:7.1.2'
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
-        classpath 'com.google.gms:google-services:4.3.15'
     }
 }
 
@@ -15,6 +14,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        maven { url 'https://repo1.maven.org/maven2' }
+        maven { url 'https://dl.google.com/dl/android/maven2/' }
     }
 }
 

@@ -22,11 +22,27 @@ service cloud.firestore {
     
     // Bookings - users can manage their own bookings, admins can access all
     match /bookings/{bookingId} {
-      allow read: if isAuthenticated() && 
-        (isAdmin() || resource.data.userId == request.auth.uid);
-      allow write: if isAuthenticated() && 
-        (isAdmin() || (resource == null || resource.data.userId == request.auth.uid));
-      allow create: if isAuthenticated();
+      // Normalize admin check: accept either `role == 'admin'` or `isAdmin == true` in the users doc
+      function isAdminFlexible() {
+        return request.auth != null &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          (
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+            ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true
+          );
+      }
+
+      // Allow read for admins, booking customer, or assigned provider
+      allow read: if request.auth != null &&
+        (isAdminFlexible() || resource.data.customerId == request.auth.uid || resource.data.providerId == request.auth.uid);
+
+      // Allow create for authenticated users
+      allow create: if request.auth != null;
+
+      // Allow write/update/delete if admin OR the booking's customer or provider
+      allow write, update, delete: if request.auth != null &&
+        (isAdminFlexible() || resource.data.customerId == request.auth.uid || resource.data.providerId == request.auth.uid);
     }
     
     // Services - all authenticated users can read, only admins can write
@@ -58,6 +74,23 @@ service cloud.firestore {
       allow write: if isAuthenticated() && 
         (isAdmin() || (resource == null || resource.data.userId == request.auth.uid));
       allow create: if isAuthenticated();
+    }
+
+    // Allow full read/write access to admins across all collections/documents
+    // This is a convenience override; keep it intentionally narrow to admin users.
+    match /{document=**} {
+      function isAdminFlexible() {
+        return request.auth != null &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          (
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+            ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true
+          );
+      }
+
+  // Allow full read/write for admin users (covers list queries and updates)
+  allow read, write: if isAdminFlexible();
     }
   }
 }

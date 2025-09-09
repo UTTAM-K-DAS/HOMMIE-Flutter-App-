@@ -10,14 +10,20 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
+        // Primary Google repository
         google()
+        // Maven Central default alias
         mavenCentral()
+        // Explicit Maven Central mirror to bypass DNS to repo.maven.apache.org
+        maven { url 'https://repo1.maven.org/maven2' }
+        // Explicit Google Maven URL as fallback
+        maven { url 'https://dl.google.com/dl/android/maven2/' }
         gradlePluginPortal()
     }
 
     plugins {
-        id "com.android.application" version "7.1.2"
-        id "com.google.gms.google-services" version "4.3.10"
+        id "com.android.application" version "8.6.1"
+        id "com.google.gms.google-services" version "4.4.2"
     }
 }
 

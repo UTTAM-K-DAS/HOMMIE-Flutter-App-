@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/unified_service_model.dart';
 import '../features/provider/models/provider_model.dart';
 import 'package:flutter/material.dart';
+import '../utils/pricing.dart';
+import '../utils/time_validation.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import '../features/auth/screens/modern_home_screen.dart';
 
@@ -146,36 +148,27 @@ class _DateTimeScreenState extends State<DateTimeScreen> {
   }
 
   double _calculateTotalAmount() {
-    double baseAmount = 50.0; // Default base cost
-    if (widget.selectedProvider != null) {
-      baseAmount = widget.selectedProvider!.pricePerHour;
-    } else {
-      baseAmount = widget.selectedService.price;
-    }
+    final double baseAmount = widget.selectedProvider != null
+        ? widget.selectedProvider!.pricePerHour
+        : widget.selectedService.price;
 
-    double extraAmount = 0.0;
+    final List<double> extras = _selectedExteraCleaning
+        .map((index) => double.tryParse(_exteraCleaning[index][2].toString()) ?? 0.0)
+        .toList();
 
-    // Add costs for extra services
-    for (int index in _selectedExteraCleaning) {
-      extraAmount += double.parse(_exteraCleaning[index][2]);
-    }
+    final String? repeatType = _repeat[_selectedRepeat];
 
-    // Apply repeat discount
-    double repeatDiscount = 0.0;
-    if (_selectedRepeat == 1) {
-      // Every day
-      repeatDiscount = 0.2; // 20% discount
-    } else if (_selectedRepeat == 2) {
-      // Every week
-      repeatDiscount = 0.15; // 15% discount
-    } else if (_selectedRepeat == 3) {
-      // Every month
-      repeatDiscount = 0.1; // 10% discount
-    }
+    final pricing = calculatePricing(
+      PricingInput(
+        baseAmount: baseAmount,
+        extraCharges: extras,
+        repeatType: repeatType == 'No repeat' ? null : repeatType,
+        serviceFee: 20.0,
+        taxPercent: 0.0,
+      ),
+    );
 
-    double totalBeforeDiscount = baseAmount + extraAmount;
-    double discountAmount = totalBeforeDiscount * repeatDiscount;
-    return totalBeforeDiscount - discountAmount;
+    return pricing.total;
   }
 
   @override
@@ -196,6 +189,20 @@ class _DateTimeScreenState extends State<DateTimeScreen> {
             final now = DateTime.now();
             final selectedDate = DateTime(now.year, now.month, _selectedDay);
 
+            // Validate selected date and time
+            final validation = validateBookingDateTime(
+              selectedDate: selectedDate,
+              selectedTimeHHmm: _selectedHour,
+              openHour: 7,
+              closeHour: 21,
+            );
+            if (!validation.isValid) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(validation.message ?? 'Invalid time selection')),
+              );
+              return;
+            }
+
             final booking = {
               'userId': user.uid,
               'serviceId': widget.selectedService.name.toLowerCase(),
@@ -204,6 +211,14 @@ class _DateTimeScreenState extends State<DateTimeScreen> {
               'providerName': widget.selectedProvider?.name,
               'bookingDate': selectedDate,
               'timeSlot': _selectedHour,
+              // Combined ISO string for consistent queries
+              'dateTime': DateTime(
+                selectedDate.year,
+                selectedDate.month,
+                selectedDate.day,
+                int.parse(_selectedHour.split(':')[0]),
+                int.parse(_selectedHour.split(':')[1]),
+              ).toIso8601String(),
               'status': 'Pending',
               'createdAt': FieldValue.serverTimestamp(),
               'totalAmount': _calculateTotalAmount(),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/unified_service_model.dart';
+import '../../utils/pricing.dart';
 
 class PaymentScreen extends StatefulWidget {
   final ServiceModel service;
@@ -40,6 +41,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Widget _buildOrderSummary() {
+    final double baseAmount = (widget.booking['price'] as num?)?.toDouble() ??
+        widget.service.price;
+    final PricingBreakdown breakdown = calculatePricing(
+      PricingInput(
+        baseAmount: baseAmount,
+        extraCharges: const <double>[],
+        repeatType: widget.booking['repeatType'] == 'No repeat'
+            ? null
+            : widget.booking['repeatType'] as String?,
+        serviceFee: 20.0,
+        taxPercent: 7.5,
+        promoPercent: (widget.booking['promoPercent'] as num?)?.toDouble() ?? 0.0,
+        promoFlat: (widget.booking['promoFlat'] as num?)?.toDouble() ?? 0.0,
+      ),
+    );
     return Container(
       margin: EdgeInsets.all(16),
       padding: EdgeInsets.all(16),
@@ -67,21 +83,35 @@ class _PaymentScreenState extends State<PaymentScreen> {
           SizedBox(height: 16),
           _buildPriceRow(
             'Service Charge',
-            widget.booking['price'].toString(),
+            breakdown.baseAmount.toStringAsFixed(2),
           ),
+          _buildPriceRow(
+            'Extras',
+            breakdown.extrasTotal.toStringAsFixed(2),
+          ),
+          _buildPriceRow(
+            'Discount',
+            '-${breakdown.discountAmount.toStringAsFixed(2)}',
+            isDiscount: true,
+          ),
+          if (breakdown.promoAmount > 0)
+            _buildPriceRow(
+              'Promo',
+              '-${breakdown.promoAmount.toStringAsFixed(2)}',
+              isDiscount: true,
+            ),
           _buildPriceRow(
             'Service Fee',
-            '20',
+            breakdown.serviceFee.toStringAsFixed(2),
           ),
           _buildPriceRow(
-            'Discount (FIRST20)',
-            '-60',
-            isDiscount: true,
+            'Tax (7.5%)',
+            breakdown.taxAmount.toStringAsFixed(2),
           ),
           Divider(height: 32),
           _buildPriceRow(
             'Total Amount',
-            (widget.booking['price'] + 20 - 60).toString(),
+            breakdown.total.toStringAsFixed(2),
             isTotal: true,
           ),
         ],
@@ -328,12 +358,31 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
           minimumSize: Size(double.infinity, 50),
         ),
-        child: Text(
-          'Pay ৳${(widget.booking['price'] + 20 - 60)} & Confirm Booking',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
+        child: Builder(
+          builder: (context) {
+            final double baseAmount = (widget.booking['price'] as num?)?.toDouble() ??
+                widget.service.price;
+            final total = calculatePricing(
+              PricingInput(
+                baseAmount: baseAmount,
+                extraCharges: const <double>[],
+                repeatType: widget.booking['repeatType'] == 'No repeat'
+                    ? null
+                    : widget.booking['repeatType'] as String?,
+                serviceFee: 20.0,
+                taxPercent: 7.5,
+                promoPercent: (widget.booking['promoPercent'] as num?)?.toDouble() ?? 0.0,
+                promoFlat: (widget.booking['promoFlat'] as num?)?.toDouble() ?? 0.0,
+              ),
+            ).total;
+            return Text(
+              'Pay ৳${total.toStringAsFixed(2)} & Confirm Booking',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            );
+          },
         ),
       ),
     );

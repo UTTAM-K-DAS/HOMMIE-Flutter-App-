@@ -123,6 +123,13 @@ class AuthStateWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // In test environments Firebase may not be initialized. Guard access to
+    // FirebaseAuth so tests can construct MyApp without initializing Firebase.
+    if (Firebase.apps.isEmpty) {
+      // Return LoginScreen as a safe default for non-initialized Firebase.
+      return const LoginScreen();
+    }
+
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {

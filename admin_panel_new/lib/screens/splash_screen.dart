@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_config.dart';
 
@@ -14,6 +15,7 @@ class _SplashScreenState extends State<SplashScreen>
   late AnimationController _scaleController;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
+  Timer? _startupTimer;
 
   @override
   void initState() {
@@ -41,7 +43,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   void _startAnimations() {
-    Future.delayed(const Duration(milliseconds: 500), () {
+    _startupTimer = Timer(const Duration(milliseconds: 500), () {
       if (mounted) {
         _fadeController.forward();
         _scaleController.forward();
@@ -51,6 +53,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+  _startupTimer?.cancel();
     _fadeController.dispose();
     _scaleController.dispose();
     super.dispose();
